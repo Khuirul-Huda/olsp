@@ -1,0 +1,169 @@
+name: Release
+
+# Publishing a GitHub release (UI, `gh release create`, or API) builds static binaries,
+# attaches them to that release and fills in release notes if the body is empty.
+# Re-run for an existing release with "Run workflow" and its tag.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of an existing release to rebuild and re-upload assets for (e.g. v0.2.0)
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+  CARGO_TERM_COLOR: always
+
+jobs:
+  verify:
+    name: Verify tag and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
+
+      - name: Tag must match Cargo.toml version
+        run: |
+          crate_version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')
+          if [ "v${crate_version}" != "${TAG}" ]; then
+            echo "::error::Release tag ${TAG} does not match Cargo.toml version ${crate_version} (expected v${crate_version})"
+            exit 1
+          fi
+
+      - name: Install musl tools
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-musl
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Unit, parser and integration tests
+        run: cargo test --locked
+
+      - name: Transactional fault-injection tests (root)
+        run: bash tests/run-root-tests.sh
+
+      - name: E2E scenarios against the official OpenLiteSpeed image
+        run: |
+          cargo build --release --locked --target x86_64-unknown-linux-musl
+          bash tests/e2e/scenarios.sh
+
+  build:
+    name: Build ${{ matrix.target }}
+    needs: verify
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-musl
+            packages: musl-tools
+            linker: musl-gcc
+          - target: aarch64-unknown-linux-musl
+            packages: gcc-aarch64-linux-gnu
+            linker: aarch64-linux-gnu-gcc
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
+
+      - name: Install cross toolchain
+        run: sudo apt-get update && sudo apt-get install -y ${{ matrix.packages }}
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+
+      - name: Build static binary
+        run: |
+          linker_var="CARGO_TARGET_$(echo '${{ matrix.target }}' | tr 'a-z-' 'A-Z_')_LINKER"
+          export "${linker_var}=${{ matrix.linker }}"
+          cargo build --release --locked --target ${{ matrix.target }}
+          file target/${{ matrix.target }}/release/olsp | tee /dev/stderr | grep -Eq 'statically linked|static-pie linked'
+
+      - name: Package
+        run: |
+          name="olsp-${TAG}-${{ matrix.target }}"
+          mkdir -p "staging/${name}" dist
+          cp target/${{ matrix.target }}/release/olsp README.md LICENSE NOTICE "staging/${name}/"
+          tar -C staging -czf "dist/${name}.tar.gz" "${name}"
+          (cd dist && sha256sum "${name}.tar.gz" > "${name}.tar.gz.sha256")
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: olsp-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    name: Upload assets and release notes
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Upload assets
+        run: |
+          (cd dist && cat ./*.sha256 > SHA256SUMS)
+          gh release upload "${TAG}" dist/*.tar.gz dist/*.sha256 dist/SHA256SUMS --clobber
+
+      - name: Generate release notes when the release body is empty
+        run: |
+          current=$(gh release view "${TAG}" --json body --jq .body)
+          if [ -n "${current//[[:space:]]/}" ]; then
+            echo "Release already has notes; leaving them unchanged."
+            exit 0
+          fi
+
+          generated=$(gh api "repos/${GH_REPO}/releases/generate-notes" -f tag_name="${TAG}" --jq .body)
+          previous=$(git describe --tags --abbrev=0 "${TAG}^" 2>/dev/null || true)
+          range="${previous:+${previous}..}${TAG}"
+
+          {
+            echo "${generated}"
+            # Notes generated from merged PRs are empty for direct pushes; list commits instead.
+            if ! grep -q '^\* ' <<<"${generated}"; then
+              echo
+              echo "## Commits"
+              git log --no-merges --format='* %s (%h)' "${range}"
+            fi
+            echo
+            echo "## Install"
+            echo
+            echo '```bash'
+            echo "curl -LO https://github.com/${GH_REPO}/releases/download/${TAG}/olsp-${TAG}-x86_64-unknown-linux-musl.tar.gz"
+            echo "curl -LO https://github.com/${GH_REPO}/releases/download/${TAG}/SHA256SUMS"
+            echo "sha256sum --ignore-missing -c SHA256SUMS"
+            echo "tar -xzf olsp-${TAG}-x86_64-unknown-linux-musl.tar.gz"
+            echo "sudo install -m 0755 olsp-${TAG}-x86_64-unknown-linux-musl/olsp /usr/local/bin/olsp"
+            echo '```'
+          } > notes.md
+
+          gh release edit "${TAG}" --notes-file notes.md

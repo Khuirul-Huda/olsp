@@ -1,0 +1,15 @@
+# Official litespeedtech/openlitespeed tags covered by the compatibility matrix.
+1.7.17-lsphp81
+1.7.18-lsphp81
+1.7.19-lsphp81
+1.8.1-lsphp81
+1.8.2-lsphp81
+1.8.3-lsphp81
+1.8.4-lsphp83
+1.8.5-lsphp83
+1.9.0-lsphp83
+1.9.1-lsphp83
+1.9.2-lsphp83
+1.9.3-lsphp83
+1.9.4-lsphp83
+1.9.5-lsphp83
