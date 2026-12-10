@@ -317,6 +317,4 @@ listed individually.
 
 ## License
 
-Copyright 2026 Muhammad Khuirul Huda.
-
 olsp is licensed under the [Apache License, Version 2.0](LICENSE).
