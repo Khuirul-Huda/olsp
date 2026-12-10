@@ -1,0 +1,22 @@
+# OpenLiteSpeed from the official LiteSpeed apt repository + Certbot, for olsp E2E.
+ARG BASE=debian:12
+FROM ${BASE}
+ARG https_proxy=""
+COPY extra-ca.crt /tmp/extra-ca.crt
+RUN set -eux; \
+    if [ -n "${https_proxy}" ]; then \
+      printf 'Acquire::https::Proxy "%s";\nAcquire::https::CAInfo "/tmp/extra-ca.crt";\n' "${https_proxy}" > /etc/apt/apt.conf.d/99proxy; \
+    fi; \
+    for f in /etc/apt/sources.list /etc/apt/sources.list.d/*; do [ -f "$f" ] && sed -i 's|http://|https://|g' "$f"; done; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends ca-certificates curl gnupg; \
+    if [ -s /tmp/extra-ca.crt ]; then cp /tmp/extra-ca.crt /usr/local/share/ca-certificates/extra-ca.crt; update-ca-certificates; fi; \
+    . /etc/os-release; \
+    curl -fsSL https://rpms.litespeedtech.com/debian/lst_debian_repo.gpg -o /etc/apt/trusted.gpg.d/lst_debian_repo.gpg; \
+    curl -fsSL https://rpms.litespeedtech.com/debian/lst_repo.gpg -o /etc/apt/trusted.gpg.d/lst_repo.gpg; \
+    echo "deb https://rpms.litespeedtech.com/debian/ ${VERSION_CODENAME} main" > /etc/apt/sources.list.d/lst_debian_repo.list; \
+    apt-get update; \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      openlitespeed certbot php-cli openssl procps; \
+    rm -f /etc/apt/apt.conf.d/99proxy; rm -rf /var/lib/apt/lists/*
+CMD ["/bin/bash", "-c", "/usr/local/lsws/bin/lswsctrl start && sleep infinity"]

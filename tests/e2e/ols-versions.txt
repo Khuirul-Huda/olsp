@@ -1,15 +1,16 @@
-# Official litespeedtech/openlitespeed tags covered by the compatibility matrix.
-1.7.17-lsphp81
-1.7.18-lsphp81
-1.7.19-lsphp81
-1.8.1-lsphp81
-1.8.2-lsphp81
-1.8.3-lsphp81
-1.8.4-lsphp83
-1.8.5-lsphp83
-1.9.0-lsphp83
-1.9.1-lsphp83
-1.9.2-lsphp83
-1.9.3-lsphp83
-1.9.4-lsphp83
-1.9.5-lsphp83
+# Official litespeedtech/openlitespeed images: "<label> <image> [unsupported]".
+# "unsupported" versions are still run and shown, but do not fail the matrix.
+1.7.17 litespeedtech/openlitespeed:1.7.17-lsphp81
+1.7.18 litespeedtech/openlitespeed:1.7.18-lsphp81
+1.7.19 litespeedtech/openlitespeed:1.7.19-lsphp81 unsupported
+1.8.1 litespeedtech/openlitespeed:1.8.1-lsphp81
+1.8.2 litespeedtech/openlitespeed:1.8.2-lsphp81
+1.8.3 litespeedtech/openlitespeed:1.8.3-lsphp81
+1.8.4 litespeedtech/openlitespeed:1.8.4-lsphp83
+1.8.5 litespeedtech/openlitespeed:1.8.5-lsphp83
+1.9.0 litespeedtech/openlitespeed:1.9.0-lsphp83
+1.9.1 litespeedtech/openlitespeed:1.9.1-lsphp83
+1.9.2 litespeedtech/openlitespeed:1.9.2-lsphp83
+1.9.3 litespeedtech/openlitespeed:1.9.3-lsphp83
+1.9.4 litespeedtech/openlitespeed:1.9.4-lsphp83
+1.9.5 litespeedtech/openlitespeed:1.9.5-lsphp83

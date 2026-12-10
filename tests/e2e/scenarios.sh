@@ -248,11 +248,67 @@ s18_websocket_upgrade() {
   stop_ols
 }
 
+# Real Certbot against Pebble (Let's Encrypt's ACME test CA) on an internal network:
+# HTTP-01 validation goes through OpenLiteSpeed's ACME context, the issued certificate
+# must be served on :443, `certbot renew` must trigger olsp's deploy hook, and
+# `rm --purge-ssl` must delete the certificate. Skipped on images without Certbot.
+s19_real_certbot_with_pebble() {
+  if ! docker run --rm --entrypoint sh "$IMAGE" -c 'command -v certbot' >/dev/null 2>&1; then
+    record S19 SKIP "image has no certbot"
+    return
+  fi
+  local net="olsp-acme-$$-$RANDOM" domain=acme.example.com
+  docker network create --internal "$net" >/dev/null
+  OLS_NETWORK=$net start_ols
+  local ip; ip=$(docker inspect -f "{{(index .NetworkSettings.Networks \"$net\").IPAddress}}" "$C")
+  docker run -d --name "$C-dns" --network "$net" --network-alias challtestsrv \
+    ghcr.io/letsencrypt/pebble-challtestsrv:latest -defaultIPv4 "$ip" -defaultIPv6 "" \
+    -dnsserver :8053 -http01 "" -https01 "" -tlsalpn01 "" -doh "" >/dev/null
+  # PEBBLE_WFE_NONCEREJECT=0: Pebble rejects 5% of nonces by default to exercise ACME
+  # clients' retry logic. That tests Certbot, not olsp, so it is turned off here.
+  docker run -d --name "$C-acme" --network "$net" --network-alias pebble \
+    -e PEBBLE_VA_NOSLEEP=1 -e PEBBLE_WFE_NONCEREJECT=0 \
+    -v "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/pebble-config.json:/test/config/olsp.json:ro" \
+    ghcr.io/letsencrypt/pebble:latest -config /test/config/olsp.json -dnsserver challtestsrv:8053 >/dev/null
+  docker cp "$C-acme:/test/certs/pebble.minica.pem" - | docker cp - "$C:/tmp/"
+  wait_until "curl -s -m 2 --cacert /tmp/pebble.minica.pem https://pebble:14000/dir | grep -q newOrder" "Pebble"
+
+  local acme=(docker exec -e REQUESTS_CA_BUNDLE=/tmp/pebble.minica.pem "$C")
+  "${acme[@]}" olsp init --email ops@example.com >/dev/null 2>&1
+  "${acme[@]}" olsp add "$domain" 127.0.0.1:9090 --ssl \
+    --certbot-arg=--server --certbot-arg=https://pebble:14000/dir >"$(dirname "$RESULTS")/s19.add.$$" 2>&1
+  local rc=$?
+  local served_cert="echo | openssl s_client -connect 127.0.0.1:443 -servername $domain 2>/dev/null | openssl x509 -noout"
+  local issuer; issuer=$(dx "$served_cert -issuer" 2>/dev/null)
+  local body; body=$(dx "curl -sk -m 5 --resolve $domain:443:127.0.0.1 https://$domain/tls")
+  local serial_before; serial_before=$(dx "$served_cert -serial")
+
+  local renew_log; renew_log="$(dirname "$RESULTS")/s19.renew.$$"
+  "${acme[@]}" certbot renew --force-renewal --non-interactive >"$renew_log" 2>&1
+  local renew_rc=$?
+  local renew_error=""
+  [ $renew_rc -ne 0 ] && renew_error=" renew-log='$(grep -iE "error|fail" "$renew_log" | tail -2 | tr '\n' ' ')'"
+  wait_until "[ \"\$($served_cert -serial)\" != '$serial_before' ]" "renewed certificate on :443"
+  local renewed=$?
+  "${acme[@]}" olsp doctor >/dev/null 2>&1
+  local doctor_rc=$?
+  "${acme[@]}" olsp rm "$domain" --purge-ssl -y >/dev/null 2>&1
+  local purged; purged=$(dx "test -e /etc/letsencrypt/live/$domain && echo kept || echo deleted")
+
+  local ok=0
+  [ $rc -eq 0 ] && [[ "$issuer" == *Pebble* ]] && [ "$body" = "UP_OK:/tls" ] && [ $renew_rc -eq 0 ] \
+    && [ $renewed -eq 0 ] && [ $doctor_rc -eq 0 ] && [ "$purged" = deleted ] && ok=1
+  record S19 "$([ $ok -eq 1 ] && echo PASS || echo FAIL)" \
+    "real certbot via Pebble: add rc=$rc issuer='${issuer#issuer=}' https='$body' renew rc=$renew_rc reloaded=$([ $renewed -eq 0 ] && echo y || echo n) doctor rc=$doctor_rc purge=$purged$renew_error"
+  stop_ols
+  docker network rm "$net" >/dev/null 2>&1
+}
+
 ALL=(s01_happy_path s02_permissions_preserved s03_rollback_on_fatal_test s04_reload_failure_state
      s05_rm_rollback_cross_fs s06_concurrency s07_add_rm_roundtrip_bytes s08_update_keeps_loopback_override
      s09_ssl_flow_and_redirect_persistence s10_certbot_failure_keeps_http s11_bad_https_listener_before_certbot
      s12_update_wipes_manual_vhconf_edits s13_init_listener_name_clash s14_doctor_and_exit_codes
-     s15_ws_with_scheme_target s16_hostile_inputs s17_unclosed_block_refused s18_websocket_upgrade)
+     s15_ws_with_scheme_target s16_hostile_inputs s17_unclosed_block_refused s18_websocket_upgrade s19_real_certbot_with_pebble)
 
 : > "$RESULTS"
 for s in "${@:-${ALL[@]}}"; do echo "== $s"; "$s"; done

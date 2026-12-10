@@ -156,10 +156,15 @@ these locations; see `olsp --help`.
 
 ## Compatibility
 
-olsp is tested against the official
-[`litespeedtech/openlitespeed`](https://hub.docker.com/r/litespeedtech/openlitespeed)
-Docker images. The table below comes from running all 19 end-to-end scenarios on each
-version from 1.7.17 to 1.9.5 (Ubuntu 22.04, 24.04 and 26.04 bases).
+olsp runs 20 end-to-end scenarios against real OpenLiteSpeed servers (see
+[Scenarios](#scenarios)). Two matrices are tested: every OpenLiteSpeed version with an
+official Docker image, and the Linux distributions OpenLiteSpeed supports, with
+OpenLiteSpeed installed from LiteSpeed's own package repositories and a real Certbot.
+
+### OpenLiteSpeed versions
+
+Official [`litespeedtech/openlitespeed`](https://hub.docker.com/r/litespeedtech/openlitespeed)
+images (Ubuntu 22.04, 24.04 and 26.04 bases).
 
 | OpenLiteSpeed | Status | Notes |
 |---|---|---|
@@ -172,29 +177,73 @@ version from 1.7.17 to 1.9.5 (Ubuntu 22.04, 24.04 and 26.04 bases).
 <details>
 <summary>Results per scenario</summary>
 
-| OLS | S01 | S02 | S03 | S04 | S05 | S06 | S07 | S08 | S09a | S09b | S10 | S11 | S12 | S13 | S14 | S15 | S16 | S17 | S18 | Result | `-t` valid / broken |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1.7.17 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | **pass** | 0 / 0 |
-| 1.7.18 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | **pass** | 0 / 0 |
-| 1.7.19 | ❌ | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ | ❌ | ❌ | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ | **8 failed** | 139 / 139 |
-| 1.8.1 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | **pass** | 0 / 0 |
-| 1.8.2 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | **pass** | 0 / 0 |
-| 1.8.3 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | **pass** | 0 / 0 |
-| 1.8.4 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | **pass** | 0 / 0 |
-| 1.8.5 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | **pass** | 0 / 0 |
-| 1.9.0 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | **pass** | 0 / 0 |
-| 1.9.1 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | **pass** | 0 / 0 |
-| 1.9.2 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | **pass** | 0 / 0 |
-| 1.9.3 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | **pass** | 0 / 0 |
-| 1.9.4 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | **pass** | 0 / 0 |
-| 1.9.5 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | **pass** | 0 / 0 |
+| Target | S01 | S02 | S03 | S04 | S05 | S06 | S07 | S08 | S09a | S09b | S10 | S11 | S12 | S13 | S14 | S15 | S16 | S17 | S18 | S19 | Result | `-t` valid / broken |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1.7.17 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ➖ | **pass** | 0 / 0 |
+| 1.7.18 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ➖ | **pass** | 0 / 0 |
+| 1.7.19 | ❌ | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ | ❌ | ❌ | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ | ➖ | unsupported | 139 / 139 |
+| 1.8.1 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ➖ | **pass** | 0 / 0 |
+| 1.8.2 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ➖ | **pass** | 0 / 0 |
+| 1.8.3 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ➖ | **pass** | 0 / 0 |
+| 1.8.4 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ➖ | **pass** | 0 / 0 |
+| 1.8.5 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ➖ | **pass** | 0 / 0 |
+| 1.9.0 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ➖ | **pass** | 0 / 0 |
+| 1.9.1 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ➖ | **pass** | 0 / 0 |
+| 1.9.2 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ➖ | **pass** | 0 / 0 |
+| 1.9.3 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ➖ | **pass** | 0 / 0 |
+| 1.9.4 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ➖ | **pass** | 0 / 0 |
+| 1.9.5 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ➖ | **pass** | 0 / 0 |
 
-**Scenarios**
+The official images do not include Certbot, so S19 is skipped (➖) there; the other
+TLS scenarios use a stand-in that issues self-signed certificates. The last column shows
+the exit code of `openlitespeed -t` for the default configuration and for the same
+configuration with a garbage block appended (see [Limitations](#limitations)); 139 means
+the process crashed.
+
+</details>
+
+### Linux distributions
+
+OpenLiteSpeed 1.9.5 installed from `rpms.litespeedtech.com` the way LiteSpeed's installer
+does it (EPEL and CRB/PowerTools on RHEL-compatible systems, plus Remi on EL9), with the
+distribution's Certbot. Package installs ship only a `:8088` listener, so each run starts
+with `olsp init --create-listeners`, as on a fresh server.
+
+| Distribution | Status | Certbot |
+|---|---|---|
+| Ubuntu 22.04, 24.04, 26.04 | ✅ Supported | Not in the official images (S19 skipped) |
+| Debian 12, 13 | ✅ Supported | 2.x, real issuance and renewal tested |
+| AlmaLinux 8, 9 | ✅ Supported | 1.22 (EL8), 3.x (EL9), real issuance and renewal tested |
+| Rocky Linux 8, 9 | ✅ Supported | 1.22 (EL8), 3.x (EL9), real issuance and renewal tested |
+| Debian 11, CentOS 7 | Untested | End of life |
+
+<details>
+<summary>Results per scenario</summary>
+
+| Target | S01 | S02 | S03 | S04 | S05 | S06 | S07 | S08 | S09a | S09b | S10 | S11 | S12 | S13 | S14 | S15 | S16 | S17 | S18 | S19 | Result | `-t` valid / broken |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| debian12 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | **pass** | 0 / 0 |
+| debian13 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | **pass** | 0 / 0 |
+| alma8 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | **pass** | 0 / 0 |
+| alma9 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | **pass** | 0 / 0 |
+| rocky8 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | **pass** | 0 / 0 |
+| rocky9 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | **pass** | 0 / 0 |
+
+</details>
+
+olsp itself is a static binary and does not depend on the distribution's C library.
+
+**Not covered yet:** issuance against the production Let's Encrypt service (S19 uses
+[Pebble](https://github.com/letsencrypt/pebble), Let's Encrypt's ACME test server, with
+real HTTP-01 validation through OpenLiteSpeed); SELinux in enforcing mode (containers
+cannot enable it); end-to-end runs on aarch64.
+
+### Scenarios
 
 | ID | What is verified |
 |---|---|
 | S01 | `add`, aliases, headers, `update`, `ls --json` and `rm`, with real requests through the proxy |
-| S02 | Owner and mode of `httpd_config.conf` are preserved |
+| S02 | Owner and mode of `httpd_config.conf` are preserved (they differ per distribution: 600, 640, 644) |
 | S03 | Rollback when `openlitespeed -t` fails |
 | S04 | Rollback when the reload fails |
 | S05 | `rm` rollback when the backup directory is on another filesystem |
@@ -212,15 +261,7 @@ version from 1.7.17 to 1.9.5 (Ubuntu 22.04, 24.04 and 26.04 bases).
 | S16 | Malformed domains, targets and headers are rejected without changes |
 | S17 | A configuration that ends inside an unclosed block is not edited |
 | S18 | A real WebSocket handshake succeeds for `host:port`, `http://` and `uds://` targets |
-
-The last column shows the exit code of `openlitespeed -t` for the default configuration
-and for the same configuration with a garbage block appended (see
-[Limitations](#limitations)). 139 means the process crashed.
-
-The tests use a fake Certbot that issues self-signed certificates, so issuance against
-the real Let's Encrypt service is not covered.
-
-</details>
+| S19 | Real Certbot: HTTP-01 issuance through OpenLiteSpeed, the certificate served on :443, `certbot renew` reloading OpenLiteSpeed through olsp's deploy hook, and `rm --purge-ssl` |
 
 ## Limitations
 
@@ -250,13 +291,17 @@ the real Let's Encrypt service is not covered.
 ```bash
 cargo test                                               # unit, parser fuzzing, integration
 bash tests/run-root-tests.sh                             # fault injection (runs the test binary with sudo)
-bash tests/e2e/scenarios.sh                              # 19 scenarios against real OpenLiteSpeed (needs Docker)
-bash tests/e2e/matrix.sh                                 # same scenarios on every version in tests/e2e/ols-versions.txt
+bash tests/e2e/scenarios.sh                              # 20 scenarios against real OpenLiteSpeed (needs Docker)
+bash tests/e2e/matrix.sh                                 # every OpenLiteSpeed version in tests/e2e/ols-versions.txt
+bash tests/e2e/os-matrix.sh                              # every distribution in tests/e2e/os-images.txt
 ```
 
 The end-to-end scenarios need a static binary in
-`target/x86_64-unknown-linux-musl/release/olsp`, or set `OLSP_BIN`. The matrix takes about
-three minutes per version; `JOBS` sets how many versions run in parallel.
+`target/x86_64-unknown-linux-musl/release/olsp`, or set `OLSP_BIN`. Each matrix target
+takes a few minutes; `JOBS` sets how many run in parallel. `os-matrix.sh` builds its
+images from `tests/e2e/images/`; behind an HTTPS proxy, set `HTTPS_PROXY` and
+`EXTRA_CA_FILE`. Both matrices can also be run from the Actions tab with the
+[compatibility workflow](.github/workflows/compat.yml).
 
 ### Releasing
 

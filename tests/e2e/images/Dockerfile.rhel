@@ -1,0 +1,41 @@
+# OpenLiteSpeed from the official LiteSpeed rpm repository + Certbot, for olsp E2E.
+# Mirrors the third-party repo setup of https://repo.litespeed.sh (EPEL + CRB/PowerTools,
+# plus Remi on EL9+, which provides the libgd that lsphp needs).
+ARG BASE=almalinux:9
+FROM ${BASE}
+ARG https_proxy=""
+COPY extra-ca.crt /tmp/extra-ca.crt
+RUN set -eux; \
+    . /etc/os-release; major="${VERSION_ID%%.*}"; \
+    use_fixed_mirrors() { \
+      [ -n "${https_proxy}" ] || return 0; \
+      sed -i -e 's|^mirrorlist=|#mirrorlist=|' -e 's|^metalink=|#metalink=|' \
+             -e 's|^# \?baseurl=|baseurl=|' -e 's|http://|https://|' \
+             -e 's|download.example/pub/epel|dl.fedoraproject.org/pub/epel|' /etc/yum.repos.d/*.repo; \
+      sed -i 's|^enabled=1|enabled=0|' /etc/yum.repos.d/epel-cisco-openh264.repo 2>/dev/null || true; \
+    }; \
+    if [ -n "${https_proxy}" ]; then \
+      printf 'proxy=%s\nsslcacert=/tmp/extra-ca.crt\n' "${https_proxy}" >> /etc/dnf/dnf.conf; \
+      cp /tmp/extra-ca.crt /etc/pki/ca-trust/source/anchors/extra-ca.crt; update-ca-trust; \
+    fi; \
+    use_fixed_mirrors; \
+    remi=""; [ "${major}" -ge 9 ] && remi="https://rpms.remirepo.net/enterprise/remi-release-${major}.rpm"; \
+    dnf install -y dnf-plugins-core \
+      "https://dl.fedoraproject.org/pub/epel/epel-release-latest-${major}.noarch.rpm" ${remi}; \
+    dnf config-manager --set-enabled crb 2>/dev/null || dnf config-manager --set-enabled powertools; \
+    use_fixed_mirrors; \
+    for key in RPM-GPG-KEY-litespeed RPM-GPG-KEY-litespeed2025; do \
+      curl -fsSL "https://rpms.litespeedtech.com/centos/${key}" -o "/etc/pki/rpm-gpg/${key}"; \
+    done; \
+    printf '%s\n' '[litespeed]' 'name=LiteSpeed Tech Software Repository' \
+      "baseurl=https://rpms.litespeedtech.com/centos/${major}/\$basearch/" \
+      'enabled=1' 'gpgcheck=1' \
+      'gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-litespeed file:///etc/pki/rpm-gpg/RPM-GPG-KEY-litespeed2025' \
+      '[litespeed-update]' 'name=LiteSpeed Tech Software Updates' \
+      "baseurl=https://rpms.litespeedtech.com/centos/${major}/update/\$basearch/" \
+      'enabled=1' 'gpgcheck=1' \
+      'gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-litespeed file:///etc/pki/rpm-gpg/RPM-GPG-KEY-litespeed2025' \
+      > /etc/yum.repos.d/litespeed.repo; \
+    dnf install -y openlitespeed certbot php-cli openssl procps-ng diffutils; \
+    sed -i -e '/^proxy=/d' -e '/^sslcacert=/d' /etc/dnf/dnf.conf; dnf clean all
+CMD ["/bin/bash", "-c", "/usr/local/lsws/bin/lswsctrl start && sleep infinity"]

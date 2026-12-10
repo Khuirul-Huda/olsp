@@ -1,0 +1,9 @@
+# Distributions supported by OpenLiteSpeed, with OLS installed from the official LiteSpeed
+# repositories: "<label> <base image> <Dockerfile suffix in tests/e2e/images>".
+# Debian 11 is omitted: it reached end of life and its security repository moved to the archive.
+debian12  debian:12          debian
+debian13  debian:13          debian
+alma8     almalinux:8        rhel
+alma9     almalinux:9        rhel
+rocky8    rockylinux:8       rhel
+rocky9    rockylinux:9       rhel

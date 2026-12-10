@@ -1,22 +1,32 @@
 #!/usr/bin/env bash
-# OpenLiteSpeed compatibility matrix: runs every scenario in scenarios.sh against each
-# official image tag and prints a markdown table (used for README "Compatibility").
+# Compatibility matrix: runs every scenario in scenarios.sh against each image of a list
+# and prints a markdown table (used for the README "Compatibility" section).
 #
-# Usage: [OLSP_BIN=...] [JOBS=4] bash tests/e2e/matrix.sh [tag ...]
-# Default tags: tests/e2e/ols-versions.txt. Per-tag logs go to $OUT (default /tmp/olsp-matrix).
+# Usage: [OLSP_BIN=...] [JOBS=4] [LIST=file] bash tests/e2e/matrix.sh [label ...]
+# LIST lines are "<label> <image> [native|unsupported]" (default: tests/e2e/ols-versions.txt).
+# "native" marks a package install that ships only a :8088 listener; it is prepared
+# with `olsp init --create-listeners` first. "unsupported" targets are run and shown but
+# do not count as failures. Per-label logs go to $OUT.
 set -uo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 OUT="${OUT:-/tmp/olsp-matrix}"
 JOBS="${JOBS:-4}"
+LIST="${LIST:-$HERE/ols-versions.txt}"
 export OLSP_BIN="${OLSP_BIN:-$HERE/../../target/x86_64-unknown-linux-musl/release/olsp}"
 mkdir -p "$OUT"
 
-if [ $# -gt 0 ]; then TAGS=("$@"); else mapfile -t TAGS < <(grep -v '^#' "$HERE/ols-versions.txt"); fi
+mapfile -t ENTRIES < <(grep -vE '^\s*(#|$)' "$LIST")
+if [ $# -gt 0 ]; then
+  wanted=" $* "
+  mapfile -t ENTRIES < <(printf '%s\n' "${ENTRIES[@]}" | while read -r label rest; do
+    [[ "$wanted" == *" $label "* ]] && echo "$label $rest"
+  done)
+fi
 
-# How `openlitespeed -t` reports a valid vs. a broken config on this version (offline).
+# How `openlitespeed -t` reports a valid vs. a broken config on this image (offline).
 probe_config_test() {
-  docker run --rm --network none --entrypoint bash "litespeedtech/openlitespeed:$1" -c '
+  docker run --rm --network none --entrypoint bash "$1" -c '
     cd /usr/local/lsws
     bin/openlitespeed -t >/dev/null 2>&1; valid=$?
     printf "\nthis is { garbage {{\n" >> conf/httpd_config.conf
@@ -24,33 +34,44 @@ probe_config_test() {
     echo "$valid $broken"'
 }
 
-run_tag() {
-  local tag=$1
-  local start=$SECONDS
-  docker pull -q "litespeedtech/openlitespeed:$tag" >/dev/null 2>&1
-  OLS_IMAGE="litespeedtech/openlitespeed:$tag" RESULTS="$OUT/$tag.tsv" \
-    bash "$HERE/scenarios.sh" >"$OUT/$tag.log" 2>&1
-  probe_config_test "$tag" >"$OUT/$tag.t"
-  echo "$((SECONDS - start))" >"$OUT/$tag.secs"
-  echo "done $tag"
+run_entry() {
+  local label=$1 image=$2 kind=${3:-}
+  docker image inspect "$image" >/dev/null 2>&1 || docker pull -q "$image" >/dev/null 2>&1
+  local prepare=()
+  [ "$kind" = native ] && prepare=(OLS_PREPARE=init OLS_READY_PORT=8088)
+  env "${prepare[@]}" OLS_IMAGE="$image" RESULTS="$OUT/$label.tsv" \
+    bash "$HERE/scenarios.sh" >"$OUT/$label.log" 2>&1
+  probe_config_test "$image" >"$OUT/$label.t"
+  echo "done $label"
 }
-export -f run_tag probe_config_test
+export -f run_entry probe_config_test
 export HERE OUT
 
-printf '%s\n' "${TAGS[@]}" | xargs -P "$JOBS" -I{} bash -c 'run_tag {}'
+printf '%s\n' "${ENTRIES[@]}" | xargs -P "$JOBS" -I{} bash -c 'run_entry {}'
 
-SCENARIOS=$(cut -f1 "$OUT/${TAGS[0]}.tsv" | tr '\n' ' ')
+first_label=${ENTRIES[0]%% *}
+SCENARIOS=$(cut -f1 "$OUT/$first_label.tsv" | tr '\n' ' ')
 echo
-echo "| OLS | $(echo "$SCENARIOS" | sed 's/ $//; s/ / | /g') | Result | \`-t\` valid / broken |"
+echo "| Target | $(echo "$SCENARIOS" | sed 's/ $//; s/ / | /g') | Result | \`-t\` valid / broken |"
 echo "|---|$(for _ in $SCENARIOS; do printf -- '---|'; done)---|---|"
-for tag in "${TAGS[@]}"; do
-  row="| ${tag%%-*} |"
+for entry in "${ENTRIES[@]}"; do
+  read -r label _ kind <<<"$entry"
+  row="| $label |"
   failed=0
   for s in $SCENARIOS; do
-    status=$(awk -F'\t' -v s="$s" '$1==s {print $2}' "$OUT/$tag.tsv")
-    [ "$status" = PASS ] && row+=" ✅ |" || { row+=" ❌ |"; failed=$((failed + 1)); }
+    case "$(awk -F'\t' -v s="$s" '$1==s {print $2}' "$OUT/$label.tsv")" in
+      PASS) row+=" ✅ |" ;;
+      SKIP) row+=" ➖ |" ;;
+      *) row+=" ❌ |"; failed=$((failed + 1)) ;;
+    esac
   done
-  read -r valid broken <"$OUT/$tag.t"
-  [ $failed -eq 0 ] && row+=" **pass** |" || row+=" **$failed failed** |"
+  read -r valid broken <"$OUT/$label.t"
+  if [ "${kind:-}" = unsupported ]; then
+    row+=" unsupported |"
+  elif [ $failed -eq 0 ]; then
+    row+=" **pass** |"
+  else
+    row+=" **$failed failed** |"
+  fi
   echo "$row $valid / $broken |"
 done

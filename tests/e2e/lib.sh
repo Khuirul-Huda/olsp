@@ -14,9 +14,14 @@ start_ols() {
   # --network none: with outbound TLS interception, OLS 1.9.5 logs an HttpFetch [ERROR]
   # and `openlitespeed -t` exits 2 even for a valid config; offline it behaves like prod.
   C="olsp-x-$$-$RANDOM"
-  docker run -d --network none --name "$C" "$@" "$IMAGE" >/dev/null
+  docker run -d --network "${OLS_NETWORK:-none}" --name "$C" "$@" "$IMAGE" >/dev/null
   docker cp "$BIN" "$C:/usr/local/bin/olsp"
-  wait_until "curl -s -o /dev/null -m 1 http://127.0.0.1/" "OpenLiteSpeed on :80"
+  wait_until "curl -s -o /dev/null -m 1 http://127.0.0.1:${OLS_READY_PORT:-80}/" "OpenLiteSpeed"
+  # Native package installs ship only a :8088 listener; prepare them like a fresh server.
+  if [ "${OLS_PREPARE:-}" = init ]; then
+    dx 'olsp init --create-listeners >/dev/null 2>&1'
+    wait_until "curl -s -o /dev/null -m 1 http://127.0.0.1/" "OpenLiteSpeed on :80"
+  fi
   dx 'cat > /tmp/router.php <<"PHP"
 <?php
 header("X-Upstream: php");
@@ -72,7 +77,10 @@ nohup php /tmp/ws.php unix:///tmp/ws.sock >/tmp/ws-uds.log 2>&1 &'
 
 ws_probe() { dx "php /tmp/wsclient.php $1 $2"; }
 
-stop_ols() { [ -n "$C" ] && docker rm -f "$C" >/dev/null 2>&1; C=""; }
+stop_ols() {
+  [ -n "$C" ] && docker rm -f "$C" "$C-dns" "$C-acme" >/dev/null 2>&1
+  C=""
+}
 
 dx() { docker exec "$C" bash -c "$1"; }
 
