@@ -3,7 +3,11 @@ name = "olsp"
 version = "0.2.0"
 edition = "2021"
 license = "Apache-2.0"
-description = "OpenLiteSpeed Proxy (OLSP) — CLI-only, transactional reverse proxy onboarding utility for OpenLiteSpeed"
+description = "Reverse proxy CLI for OpenLiteSpeed with automatic Let's Encrypt HTTPS and transactional, rollback-safe config edits"
+repository = "https://github.com/Khuirul-Huda/olsp"
+readme = "README.md"
+keywords = ["openlitespeed", "reverse-proxy", "letsencrypt", "https", "cli"]
+categories = ["command-line-utilities", "web-programming::http-server", "network-programming"]
 
 [[bin]]
 name = "olsp"

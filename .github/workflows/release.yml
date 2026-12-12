@@ -101,7 +101,7 @@ jobs:
         run: |
           name="olsp-${TAG}-${{ matrix.target }}"
           mkdir -p "staging/${name}" dist
-          cp target/${{ matrix.target }}/release/olsp README.md LICENSE NOTICE "staging/${name}/"
+          cp target/${{ matrix.target }}/release/olsp README.md LICENSE "staging/${name}/"
           tar -C staging -czf "dist/${name}.tar.gz" "${name}"
           (cd dist && sha256sum "${name}.tar.gz" > "${name}.tar.gz.sha256")
 
