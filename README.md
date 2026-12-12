@@ -1,20 +1,25 @@
-# olsp
+# olsp: OpenLiteSpeed reverse proxy CLI with Let's Encrypt HTTPS
 
 [![CI](https://github.com/Khuirul-Huda/olsp/actions/workflows/ci.yml/badge.svg)](https://github.com/Khuirul-Huda/olsp/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Khuirul-Huda/olsp)](https://github.com/Khuirul-Huda/olsp/releases)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-olsp is a command-line tool for running reverse proxies on
-[OpenLiteSpeed](https://openlitespeed.org). One command creates a virtual host that
-forwards a domain to your application, obtains a Let's Encrypt certificate, and enables
-HTTPS. olsp edits OpenLiteSpeed's own configuration files, so everything it creates stays
+olsp sets up reverse proxies on [OpenLiteSpeed](https://openlitespeed.org) (OLS) from the
+command line. One command puts a Node.js, Python, Go or Java app, or a Docker container,
+behind OpenLiteSpeed on its own domain, issues a free Let's Encrypt SSL certificate with
+Certbot, and enables HTTPS, without opening WebAdmin.
+
+olsp edits OpenLiteSpeed's own configuration files, so everything it creates stays
 visible and editable in WebAdmin. Every change is validated and applied as a transaction:
 if any step fails, the configuration is restored exactly as it was.
 
-olsp is a single static binary for Linux (x86_64 and aarch64). It has no daemon, no
+olsp is a single static binary for Linux (x86_64 and aarch64), tested on Ubuntu, Debian,
+AlmaLinux and Rocky Linux with OpenLiteSpeed 1.7.17 to 1.9.5. It has no daemon, no
 database and no network ports of its own.
 
 [Installation](#installation) • [Quick start](#quick-start) • [Usage](#usage) •
-[Compatibility](#compatibility) • [Limitations](#limitations) • [Development](#development)
+[Compatibility](#compatibility) • [FAQ](#faq) • [Limitations](#limitations) •
+[Development](#development)
 
 ## Features
 
@@ -38,6 +43,17 @@ database and no network ports of its own.
   defaults in `/etc/olsp/config.toml`.
 * **Scriptable.** Every command supports `--dry-run` (unified diff plus planned commands)
   and `--json`, and failures map to [stable exit codes](#exit-codes).
+
+## Use cases
+
+* Serve a Node.js, Next.js, Python (Django, FastAPI, Flask), Go or Java app that listens
+  on a local port at `https://app.example.com`.
+* Publish a Docker container through OpenLiteSpeed with automatic HTTPS.
+* Proxy to an app over a Unix domain socket (`uds:///run/app.sock`).
+* Proxy WebSocket traffic for real-time apps on a dedicated path such as `/ws`.
+* Add reverse proxies from scripts, CI/CD pipelines or configuration management with
+  `--json` output and stable exit codes.
+* Run several apps and domains (with aliases like `www.`) on one OpenLiteSpeed server.
 
 ## Installation
 
@@ -262,6 +278,63 @@ cannot enable it); end-to-end runs on aarch64.
 | S17 | A configuration that ends inside an unclosed block is not edited |
 | S18 | A real WebSocket handshake succeeds for `host:port`, `http://` and `uds://` targets |
 | S19 | Real Certbot: HTTP-01 issuance through OpenLiteSpeed, the certificate served on :443, `certbot renew` reloading OpenLiteSpeed through olsp's deploy hook, and `rm --purge-ssl` |
+
+## FAQ
+
+### How do I set up a reverse proxy on OpenLiteSpeed?
+
+In WebAdmin you create a virtual host, add a "Web Server" external app pointing at your
+backend, add a proxy context that uses it, and map the domain on a listener. olsp does
+all of that in one step and validates the result:
+
+```bash
+sudo olsp add app.example.com 127.0.0.1:3000
+```
+
+### How do I get a Let's Encrypt SSL certificate on OpenLiteSpeed from the command line?
+
+Install Certbot, then add `--ssl` when creating the proxy, or run `olsp ssl` for an
+existing one. olsp uses the HTTP-01 webroot challenge, turns on the HTTP-to-HTTPS
+redirect, and installs a Certbot deploy hook that reloads OpenLiteSpeed after each
+renewal. DNS-01 plugins work through `--certbot-arg`.
+
+```bash
+sudo olsp add app.example.com 127.0.0.1:3000 --ssl --email ops@example.com
+```
+
+### Can I still use WebAdmin?
+
+Yes. olsp writes standard `virtualhost`, `listener` and `vhconf.conf` entries that
+WebAdmin can display and edit. If you edit an olsp-managed `vhconf.conf` by hand,
+`olsp update` and `olsp ssl` refuse to overwrite it unless you pass `--force`.
+
+### Does olsp support WebSocket proxying?
+
+Yes. WebSocket upgrades on a path are proxied to the same backend, for `host:port`,
+`http://` and Unix socket targets:
+
+```bash
+sudo olsp add app.example.com 127.0.0.1:3000 --ws --ws-path /ws   # new proxy
+sudo olsp update app.example.com --ws true --ws-path /ws          # existing proxy
+```
+
+### How is olsp different from LiteSpeed's `ols-cli`?
+
+[`ols-cli`](https://docs.openlitespeed.org/installation/cli/) installs OpenLiteSpeed and
+manages PHP and WordPress sites. olsp manages reverse proxies to applications on a server
+that already runs OpenLiteSpeed, with rollback-safe edits. The two can be used together.
+
+### What happens if a change fails halfway?
+
+olsp restores every file and directory it touched, so OpenLiteSpeed keeps running with the
+previous configuration. The only intentional exception is certificate issuance: if
+Certbot fails, the HTTP site from the first stage stays live (exit code 5) so you can
+fix DNS and run `olsp ssl` later.
+
+### Does olsp work with CyberPanel or other control panels?
+
+It has not been tested with control panels that manage OpenLiteSpeed's configuration
+themselves. Changes made by a panel may overwrite changes made by olsp, and the reverse.
 
 ## Limitations
 
