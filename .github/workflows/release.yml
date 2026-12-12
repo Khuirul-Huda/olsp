@@ -134,36 +134,53 @@ jobs:
           (cd dist && cat ./*.sha256 > SHA256SUMS)
           gh release upload "${TAG}" dist/*.tar.gz dist/*.sha256 dist/SHA256SUMS --clobber
 
-      - name: Generate release notes when the release body is empty
+      - name: Generate release notes and add the pre-release warning
         run: |
+          marker='<!-- olsp-prerelease-warning -->'
           current=$(gh release view "${TAG}" --json body --jq .body)
+          prerelease=$(gh release view "${TAG}" --json isPrerelease --jq .isPrerelease)
+
+          # Notes are generated only when the body is empty; hand-written notes are kept.
           if [ -n "${current//[[:space:]]/}" ]; then
-            echo "Release already has notes; leaving them unchanged."
-            exit 0
+            echo "Release already has notes; keeping them."
+            printf '%s\n' "${current}" > notes.md
+          else
+            generated=$(gh api "repos/${GH_REPO}/releases/generate-notes" -f tag_name="${TAG}" --jq .body)
+            previous=$(git describe --tags --abbrev=0 "${TAG}^" 2>/dev/null || true)
+            range="${previous:+${previous}..}${TAG}"
+            {
+              echo "${generated}"
+              # Notes generated from merged PRs are empty for direct pushes; list commits instead.
+              if ! grep -q '^\* ' <<<"${generated}"; then
+                echo
+                echo "## Commits"
+                git log --no-merges --format='* %s (%h)' "${range}"
+              fi
+              echo
+              echo "## Install"
+              echo
+              echo '```bash'
+              echo "curl -LO https://github.com/${GH_REPO}/releases/download/${TAG}/olsp-${TAG}-x86_64-unknown-linux-musl.tar.gz"
+              echo "curl -LO https://github.com/${GH_REPO}/releases/download/${TAG}/SHA256SUMS"
+              echo "sha256sum --ignore-missing -c SHA256SUMS"
+              echo "tar -xzf olsp-${TAG}-x86_64-unknown-linux-musl.tar.gz"
+              echo "sudo install -m 0755 olsp-${TAG}-x86_64-unknown-linux-musl/olsp /usr/local/bin/olsp"
+              echo '```'
+            } > notes.md
           fi
 
-          generated=$(gh api "repos/${GH_REPO}/releases/generate-notes" -f tag_name="${TAG}" --jq .body)
-          previous=$(git describe --tags --abbrev=0 "${TAG}^" 2>/dev/null || true)
-          range="${previous:+${previous}..}${TAG}"
-
-          {
-            echo "${generated}"
-            # Notes generated from merged PRs are empty for direct pushes; list commits instead.
-            if ! grep -q '^\* ' <<<"${generated}"; then
+          # Pre-releases get a warning at the top, once (the marker keeps re-runs idempotent).
+          if [ "${prerelease}" = "true" ] && ! grep -qF "${marker}" notes.md; then
+            {
+              echo "${marker}"
+              echo "> [!WARNING]"
+              echo "> **Pre-release: this version may be unstable.** olsp is young and has not yet seen long-term production use."
+              echo "> Back up your OpenLiteSpeed configuration before using it on a server that matters, and test on a staging host first."
+              echo "> Please report problems at https://github.com/${GH_REPO}/issues."
               echo
-              echo "## Commits"
-              git log --no-merges --format='* %s (%h)' "${range}"
-            fi
-            echo
-            echo "## Install"
-            echo
-            echo '```bash'
-            echo "curl -LO https://github.com/${GH_REPO}/releases/download/${TAG}/olsp-${TAG}-x86_64-unknown-linux-musl.tar.gz"
-            echo "curl -LO https://github.com/${GH_REPO}/releases/download/${TAG}/SHA256SUMS"
-            echo "sha256sum --ignore-missing -c SHA256SUMS"
-            echo "tar -xzf olsp-${TAG}-x86_64-unknown-linux-musl.tar.gz"
-            echo "sudo install -m 0755 olsp-${TAG}-x86_64-unknown-linux-musl/olsp /usr/local/bin/olsp"
-            echo '```'
-          } > notes.md
+              cat notes.md
+            } > notes.with-warning.md
+            mv notes.with-warning.md notes.md
+          fi
 
           gh release edit "${TAG}" --notes-file notes.md
